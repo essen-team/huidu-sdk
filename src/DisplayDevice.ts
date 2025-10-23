@@ -13,12 +13,37 @@ import { ErrorCode, SuccessCode } from "./utils/ReturnCodes.js";
 import { DeviceFile, DeviceFont } from "./utils/Types.js";
 import { Program } from "./ProgramPlanner/Program.js";
 
+/**
+ * DisplayDeviceクラス
+ * Huidu LED表示装置を制御するためのメインクラスです。
+ *
+ * このクラスは以下の機能を提供します：
+ * - デバイスへの接続/切断
+ * - プログラムの追加/更新/切り替え
+ * - ファイルのアップロード/削除
+ * - 明るさ、デバイス名などの設定変更
+ * - デバイス情報の取得
+ *
+ * @extends EventEmitter
+ * @fires DisplayDevice#uploadProgress - ファイルアップロード進捗
+ * @fires DisplayDevice#connectionStateChange - 接続状態変更
+ */
 class DisplayDevice extends EventEmitter {
+	/** デバイス名 */
 	name: string;
+	/** デバイスのモデル名 */
 	model: string;
+	/** 通信を管理するDisplayCommunicatorインスタンス */
 	private comm: DisplayCommunicator;
+	/** デバイスのIPアドレス */
 	address: string;
 
+	/**
+	 * DisplayDeviceインスタンスを作成します
+	 * @param address - デバイスのIPアドレス
+	 * @param port - 接続ポート番号
+	 * @param model - デバイスのモデル名（オプション）
+	 */
 	constructor(address: string, port: number, model: string = null) {
 		super();
 
@@ -36,6 +61,10 @@ class DisplayDevice extends EventEmitter {
 		});
 	}
 
+	/**
+	 * デバイスへの接続を初期化します
+	 * @throws 既に接続中または接続設定中の場合はエラーをスロー
+	 */
 	init = (): void => {
 		if (this.comm.connectionState === ConnectionState.SETTING_UP || this.comm.connectionState === ConnectionState.CONNECTED) {
 			throw new Error(ErrorCode.ALREADY_CONNECTING);
@@ -44,6 +73,10 @@ class DisplayDevice extends EventEmitter {
 		this.comm.connect();
 	};
 
+	/**
+	 * デバイスとの接続を切断します
+	 * @throws 既に切断されている場合はエラーをスロー
+	 */
 	deinit = (): void => {
 		if (this.comm.connectionState === ConnectionState.DISCONNECTED) {
 			throw new Error(ErrorCode.ALREADY_DISCONNECTED);
@@ -52,6 +85,11 @@ class DisplayDevice extends EventEmitter {
 		this.comm.disconnect();
 	};
 
+	/**
+	 * デバイス名を取得します
+	 * @returns デバイス名
+	 * @throws 接続されていない場合はエラーをスロー
+	 */
 	getName = async (): Promise<string> => {
 		if (this.comm.connectionState !== ConnectionState.CONNECTED) {
 			throw new Error(ErrorCode.BUSY);
@@ -67,6 +105,12 @@ class DisplayDevice extends EventEmitter {
 		}
 	};
 
+	/**
+	 * デバイス名を設定します
+	 * @param name - 新しいデバイス名（1-15文字）
+	 * @returns 成功した場合はtrue
+	 * @throws デバイス名が無効、または接続されていない場合はエラーをスロー
+	 */
 	setName = async (name: string): Promise<boolean> => new Promise<boolean>(async (resolve, reject) => {
 		if (!name.length || name.length > 15) {
 			reject(new Error(ErrorCode.ARGUMENT_INVALID));
@@ -101,6 +145,12 @@ class DisplayDevice extends EventEmitter {
 
 	});
 
+	/**
+	 * ディスプレイの明るさを設定します
+	 * @param brigth - 明るさ（1-100の範囲）
+	 * @returns 設定した明るさの値
+	 * @throws 明るさの値が範囲外、またはデバイスがビジーの場合はエラーをスロー
+	 */
 	setBrightness = (brigth: number) => new Promise<number>(async (resolve, reject) => {
 		if (brigth < 1 || brigth > 100) {
 			reject(new Error(ErrorCode.ARGUMENT_INVALID));
@@ -149,6 +199,11 @@ class DisplayDevice extends EventEmitter {
 		}
 	});
 
+	/**
+	 * 現在のディスプレイの明るさを取得します
+	 * @returns 明るさの値（1-100）
+	 * @throws 接続されていない場合はエラーをスロー
+	 */
 	getBrightness = () => new Promise<number>(async (resolve, reject) => {
 		if (this.comm.connectionState !== ConnectionState.CONNECTED) {
 			reject(ErrorCode.BUSY);
@@ -164,6 +219,11 @@ class DisplayDevice extends EventEmitter {
 		}
 	});
 
+	/**
+	 * デバイスの詳細情報を取得します
+	 * @returns デバイス情報を含むオブジェクト
+	 * @throws 接続されていない場合はエラーをスロー
+	 */
 	getDeviceInfo = () => new Promise<object>(async (resolve, reject) => {
 		if (this.comm.connectionState !== ConnectionState.CONNECTED) {
 			reject(ErrorCode.BUSY);
@@ -246,6 +306,13 @@ class DisplayDevice extends EventEmitter {
 		}
 	});
 
+	/**
+	 * デバイスで表示するプログラムを切り替えます
+	 * @param programGuid - 切り替え先のプログラムのGUID
+	 * @param programIndex - プログラムのインデックス番号
+	 * @returns 成功した場合はtrue
+	 * @throws 接続されていない場合はエラーをスロー
+	 */
 	switchProgram = (programGuid: string, programIndex: number) => new Promise<boolean>(async (resolve, reject) => {
 		if (this.comm.connectionState !== ConnectionState.CONNECTED) {
 			reject(ErrorCode.BUSY);
@@ -276,6 +343,12 @@ class DisplayDevice extends EventEmitter {
 
 	});
 
+	/**
+	 * デバイスに新しいプログラムを追加します
+	 * @param program - 追加するProgramオブジェクト
+	 * @returns 成功した場合はtrue
+	 * @throws 接続されていない場合はエラーをスロー
+	 */
 	addProgram = (program: Program) => new Promise<boolean>(async (resolve, reject) => {
 		if (this.comm.connectionState !== ConnectionState.CONNECTED) {
 			reject(new Error(ErrorCode.BUSY));
@@ -298,6 +371,12 @@ class DisplayDevice extends EventEmitter {
 			.catch(() => reject(new Error(ErrorCode.GENERIC)));
 	});
 
+	/**
+	 * デバイス上の既存のプログラムを更新します
+	 * @param program - 更新するProgramオブジェクト
+	 * @returns 成功した場合はtrue
+	 * @throws 接続されていない場合はエラーをスロー
+	 */
 	updateProgram = (program: Program) => new Promise<boolean>(async (resolve, reject) => {
 		if (this.comm.connectionState !== ConnectionState.CONNECTED) {
 			reject(new Error(ErrorCode.BUSY));
@@ -387,6 +466,11 @@ class DisplayDevice extends EventEmitter {
 		}
 	});
 
+	/**
+	 * デバイスに保存されているファイルの一覧を取得します
+	 * @returns ファイル情報の配列
+	 * @throws 接続されていない場合はエラーをスロー
+	 */
 	listFiles = async (): Promise<DeviceFile[]> => {
 		if (this.comm.connectionState !== ConnectionState.CONNECTED) {
 			throw new Error(ErrorCode.BUSY);
@@ -407,6 +491,16 @@ class DisplayDevice extends EventEmitter {
 		}
 	};
 
+	/**
+	 * デバイスにファイルをアップロードします
+	 * サポートされるファイル形式：画像（bmp, jpg, png, gif等）、動画、フォント、バイナリ、XML
+	 *
+	 * @param filePath - アップロードするファイルのパスまたはBufferオブジェクト
+	 * @param fileName - オプション：ファイル名。未指定の場合はパスから自動取得
+	 * @returns 成功メッセージ
+	 * @throws ファイル名が無効、ファイル形式が不正、または既にアップロード中の場合はエラーをスロー
+	 * @fires DisplayDevice#uploadProgress - アップロード進捗（0-100%）
+	 */
 	uploadFile = (filePath: string | Buffer, fileName: string = null) => new Promise<string>(async (resolve, reject) => {
 		if (this.comm.connectionState !== ConnectionState.CONNECTED || this.comm.queue.exist("AddFiles")) {
 			reject(ErrorCode.BUSY);
@@ -497,6 +591,12 @@ class DisplayDevice extends EventEmitter {
 		}
 	});
 
+	/**
+	 * デバイスから1つ以上のファイルを削除します
+	 * @param files - 削除するファイル名（文字列または文字列配列）
+	 * @returns 成功した場合はtrue
+	 * @throws ファイルが見つからない、または接続されていない場合はエラーをスロー
+	 */
 	//TODO: Handle multiple files
 	deleteFiles = (files: string | Array<string>): Promise<boolean> => new Promise(async (resolve, reject) => {
 		if (this.comm.connectionState !== ConnectionState.CONNECTED) {
@@ -548,6 +648,12 @@ class DisplayDevice extends EventEmitter {
 		}
 	});
 
+	/**
+	 * デバイスを再起動します
+	 * @param delay - 再起動までの遅延時間（秒）、デフォルトは10秒
+	 * @returns 成功した場合はtrue
+	 * @throws 接続されていない場合はエラーをスロー
+	 */
 	reboot = (delay = 10) => new Promise<boolean>(async (resolve, reject) => {
 		if (this.comm.connectionState !== ConnectionState.CONNECTED) {
 			reject(ErrorCode.BUSY);
@@ -575,6 +681,11 @@ class DisplayDevice extends EventEmitter {
 
 	});
 
+	/**
+	 * ディスプレイをオフにします（表示を消します）
+	 * @returns 成功した場合はtrue
+	 * @throws 接続されていない場合はエラーをスロー
+	 */
 	turnOff = () => new Promise<boolean>(async (resolve, reject) => {
 		if (this.comm.connectionState !== ConnectionState.CONNECTED) {
 			reject(ErrorCode.BUSY);
@@ -590,6 +701,11 @@ class DisplayDevice extends EventEmitter {
 		}
 	});
 
+	/**
+	 * ディスプレイをオンにします（表示を開始します）
+	 * @returns 成功した場合はtrue
+	 * @throws 接続されていない場合はエラーをスロー
+	 */
 	turnOn = () => new Promise<boolean>(async (resolve, reject) => {
 		if (this.comm.connectionState !== ConnectionState.CONNECTED) {
 			reject(ErrorCode.BUSY);

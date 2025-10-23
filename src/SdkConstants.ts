@@ -1,8 +1,17 @@
+/**
+ * エフェクトタイプ列挙型
+ * 表示切替時のアニメーション効果を定義します
+ */
 enum EffectType {
+    /** 即座に表示 */
     IMMEDIATE_SHOW = 0,    ///< 直接显示.
+    /** 左へ平行移動 */
     LEFT_PARALLEL_MOVE = 1,    ///< 向左平移.
+    /** 右へ平行移動 */
     RIGHT_PARALLEL_MOVE = 2,    ///< 向右平移.
+    /** 上へ平行移動 */
     UP_PARALLEL_MOVE = 3,    ///< 向上平移.
+    /** 下へ平行移動 */
     DOWN_PARALLEL_MOVE = 4,    ///< 向下平移.
     LEFT_COVER = 5,    ///< 向左覆盖.
     RIGHT_COVER = 6,    ///< 向右覆盖.
@@ -32,34 +41,67 @@ enum EffectType {
     EFFECT_COUNTS = 30,   ///< 特效总数.
 }
 
+/**
+ * コマンドタイプ列挙型
+ * デバイス通信で使用されるコマンドの種類を定義します
+ */
 enum CmdType {
+    /** 不明なコマンド */
     kUnknown = -1,
+    /** TCPハートビート要求 */
     kTcpHeartbeatAsk = 0x005f,      ///< TCP心跳包请求
+    /** TCPハートビート応答 */
     kTcpHeartbeatAnswer = 0x0060,   ///< TCP心跳包反馈
+    /** デバイス検索要求 */
     kSearchDeviceAsk = 0x1001,      ///< 搜索设备请求
+    /** デバイス検索応答 */
     kSearchDeviceAnswer = 0x1002,   ///< 搜索设备应答
+    /** エラー応答 */
     kErrorAnswer = 0x2000,          ///< 出错反馈
+    /** SDKサービス要求（バージョンネゴシエーション） */
     kSDKServiceAsk = 0x2001,        ///< 版本协商请求
+    /** SDKサービス応答（バージョンネゴシエーション） */
     kSDKServiceAnswer = 0x2002,     ///< 版本协商应答
+    /** SDKコマンド要求 */
     kSDKCmdAsk = 0x2003,            ///< sdk命令请求
+    /** SDKコマンド応答 */
     kSDKCmdAnswer = 0x2004,         ///< sdk命令反馈
+    /** GPS情報応答 */
     kGPSInfoAnswer = 0x3007,        ///<gps信息应答
+    /** ファイル転送開始要求 */
     kFileStartAsk = 0x8001,         ///< 文件开始传输请求
+    /** ファイル転送開始応答 */
     kFileStartAnswer = 0x8002,      ///< 文件开始传输应答
+    /** ファイル内容送信要求 */
     kFileContentAsk = 0x8003,       ///< 携带文件内容的请求
+    /** ファイル内容書き込み応答 */
     kFileContentAnswer = 0x8004,    ///< 写文件内容的应答
+    /** ファイル転送終了要求 */
     kFileEndAsk = 0x8005,           ///< 文件结束传输请求
+    /** ファイル転送終了応答 */
     kFileEndAnswer = 0x8006,        ///< 文件结束传输应答
+    /** ファイル読み込み要求 */
     kReadFileAsk = 0x8007,          ///< 回读文件请求
+    /** ファイル読み込み応答 */
     kReadFileAnswer = 0x8008,       ///< 回读文件应答
 }
 
+/**
+ * SDKエラーコード列挙型
+ * デバイスから返されるエラーコードを定義します
+ */
 enum SdkErrorCode {
+    /** 成功 */
     kSuccess = 0,
+    /** ファイル書き込み完了 */
     kWriteFinish,           ///< 写文件完成
+    /** 処理エラー */
     kProcessError,          ///< 流程错误
+    /** バージョンが古すぎる */
     kVersionTooLow,         ///< 版本过低
+    /** デバイスが占有されている */
     kDeviceOccupa,          ///< 设备被占用
+    /** ファイルが占有されている */
     kFileOccupa,            ///< 文件被占用
     kReadFileExcessive,     ///< 回读文件用户过多
     kInvalidPacketLen,      ///< 数据包长度错误

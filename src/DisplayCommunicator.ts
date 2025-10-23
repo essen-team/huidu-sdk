@@ -13,17 +13,20 @@ import logger from "./utils/logger.js";
 import { XMLParser, XMLBuilder } from "fast-xml-parser";
 const parser = new XMLParser({ ignoreAttributes: false });
 
+/** TCP応答パケットの型定義 */
 type TcpResponsePacket = {
 	cmd: CmdType | number,
 	data: Buffer
 }
 
+/** 検出されたデバイス候補の型定義 */
 type CandidateDevice = {
 	model: string,
 	address: string,
 	port: number
 }
 
+/** UDPパケットの型定義 */
 type UdpPacket = {
 	version: number,
 	header: number,
@@ -31,40 +34,84 @@ type UdpPacket = {
 	serialNumber: string
 }
 
+/**
+ * 接続状態の列挙型
+ * デバイスとの現在の接続状態を表します
+ */
 enum ConnectionState {
+	/** 切断状態 */
 	DISCONNECTED,
+	/** 接続設定中 */
 	SETTING_UP,
+	/** 接続済み */
 	CONNECTED,
+	/** 通信喪失 */
 	LOST_COMMUNICATION,
+	/** ビジー状態（処理中） */
 	BUSY,
+	/** エラー状態 */
 	ERROR
 }
 
+/**
+ * DisplayCommunicatorクラス
+ * Huiduデバイスとの低レベルTCP/UDP通信を管理します。
+ *
+ * このクラスは以下の機能を提供します：
+ * - TCP接続の確立と管理
+ * - コマンドパケットの送受信
+ * - ファイル転送
+ * - ハートビート監視
+ * - デバイス検索（UDP）
+ *
+ * @extends EventEmitter
+ */
 class DisplayCommunicator extends EventEmitter {
+	/** TCPプロトコルのバージョン */
 	readonly TCP_VERSION: number = 0x1000007;
+	/** UDPプロトコルのバージョン */
 	static readonly UDP_VERSION: number = 0x1000007;
+	/** ハートビート間隔の閾値（分） */
 	readonly HEARTBEAT_INTERVAL_TRESHOLD = 2; //in minutes
 
+	/** デバイスのIPアドレス */
 	address: string;
+	/** 接続ポート番号 */
 	port: number;
 
+	/** デバイスのTCPバージョン */
 	private tcpVersion: number;
+	/** セッションGUID */
 	private guid: string;
+	/** TCPソケット */
 	socket: net.Socket;
+	/** 現在の接続状態 */
 	connectionState: ConnectionState;
+	/** コマンドキュー */
 	queue: TcpQueue;
 
-	//Health check
+	/** ヘルスチェック用：最後のハートビート時刻 */
 	lastHeartbeat: Date;
+	/** ヘルスチェック用：ハートビートタイムアウトハンドル */
 	heartbeatTimeoutHandle: ReturnType<typeof setInterval> = null;
+	/** 連続エラー回数 */
 	consecutiveErrors = 0;
 
+	/** 最大パケットサイズ（バイト）※ジャンボフレームに対応していない場合は1400に変更 */
 	private maxPacketSize = 8000; //bytes (if your network doesn't handle jumbo frames change it to 1400)
 
+	/** 受信バッファ */
 	private receivingBuffer: Buffer;
+	/** 受信予定のパケット長 */
 	private receivingPacketLength: number;
+	/** 受信済みバイト数 */
 	private receivedBytes: number;
 
+	/**
+	 * DisplayCommunicatorインスタンスを作成します
+	 * @param address - デバイスのIPアドレス
+	 * @param port - 接続ポート番号
+	 */
 	constructor(address: string, port: number) {
 		super();
 
@@ -78,6 +125,10 @@ class DisplayCommunicator extends EventEmitter {
 		this.setupSocketEvents(this.socket);
 	}
 
+	/**
+	 * ソケットイベントハンドラを設定します
+	 * @param socket - 設定対象のソケット
+	 */
 	setupSocketEvents = (socket: net.Socket): void => {
 		socket.on("data", this.responseListener);
 
@@ -95,6 +146,10 @@ class DisplayCommunicator extends EventEmitter {
 		socket.on("connect", this.init);
 	};
 
+	/**
+	 * 接続状態を変更し、イベントを発火します
+	 * @param state - 新しい接続状態
+	 */
 	changeConnectionState = (state: ConnectionState) => {
 		if (state !== this.connectionState) {
 			this.connectionState = state;
@@ -102,6 +157,10 @@ class DisplayCommunicator extends EventEmitter {
 		}
 	};
 
+	/**
+	 * デバイスへの接続を開始します
+	 * @throws 既に接続中または接続設定中の場合はエラーをスロー
+	 */
 	connect = () => {
 		if (this.connectionState === ConnectionState.CONNECTED || this.connectionState === ConnectionState.SETTING_UP) {
 			throw new Error(ErrorCode.ALREADY_CONNECTING);
@@ -112,6 +171,9 @@ class DisplayCommunicator extends EventEmitter {
 		this.socket.connect(this.port, this.address);
 	};
 
+	/**
+	 * ソケットを破棄して接続を切断します
+	 */
 	disconnect = () => {
 		this.socket.destroy();
 	};
@@ -497,6 +559,13 @@ class DisplayCommunicator extends EventEmitter {
 		return ({ version: version, header: header, payload: payload, serialNumber: serialNumber });
 	}
 
+	/**
+	 * ネットワーク上のHuiduデバイスを検索します（UDPブロードキャスト使用）
+	 * @param network - ブロードキャストアドレス（例: "255.255.255.255"）
+	 * @param port - 検索ポート番号
+	 * @param timeout - タイムアウト時間（ミリ秒）、デフォルトは10秒
+	 * @returns 検出されたデバイスの配列
+	 */
 	static searchForDevices = (network: string, port: number, timeout = 10000): Promise<Array<CandidateDevice>> =>
 		new Promise((resolve, reject) => {
 			const devices: Array<CandidateDevice> = [];
